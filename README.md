@@ -3,10 +3,10 @@
 Kiến trúc phân tán 4 máy qua **Tailscale VPN** theo đúng mô hình ELT chuẩn:
 
 ```text
-[Host 1: Hạnh]   source-db (AdventureWorks 3NF) :15435  + api (Telegram) :8000
+[Host 1: Hoàng Anh] source-db (AdventureWorks 3NF) :15435  + api (Telegram) :8000
         │
         ▼ (Extract qua dlt, user el_reader)
-[Host 3: Hương]  Airflow 3 + dbt Core + airflow-db (metadata nội bộ) :8080
+[Host 3: Giang]     Airflow 3 + dbt Core + airflow-db (metadata nội bộ) :8080
         │        ▲ (Git PR / git-sync từ nhánh main)
         ▼ (Load raw_* -> Transform intermediate -> marts Star Schema)
 [Host 2: Lan]    warehouse-db (Postgres 17) :15436
@@ -19,9 +19,9 @@ Kiến trúc phân tán 4 máy qua **Tailscale VPN** theo đúng mô hình ELT c
 
 | Thành viên | Tailscale IPv4 | Dịch vụ host | Port mở | File compose |
 |---|---|---|---|---|
-| **Hạnh** (Lead / DE Platform) | `100.121.246.29` | `source-db` + `api` (Telegram) | `15435`, `8000` | `docker-compose.yml` |
+| **Hoàng Anh** (Lead / DE Platform) | `100.121.246.29` | `source-db` + `api` (Telegram) | `15435`, `8000` | `docker-compose.yml` |
 | **Lan** (DE #1 - Storage & EL) | `100.89.19.62` | `warehouse-db` | `15436` | `docker/warehouse-db/docker-compose.yml` |
-| **Hương** (DE #2 - Airflow & dbt) | `100.102.81.32` | `airflow` + `airflow-db` + `dbt` | `8080` | `airflow/docker-compose.yml` |
+| **Giang** (DE #2 - Airflow & dbt) | `100.102.81.32` | `airflow` + `airflow-db` + `dbt` | `8080` | `airflow/docker-compose.yml` |
 | **Thúy** (DA / BI) | `100.116.156.31` | `metabase` + `metabase-db` | `3000` | `docker/metabase/docker-compose.yml` |
 
 > **Quy tắc bắt buộc:**
@@ -48,7 +48,7 @@ Mở Firewall cho phép kết nối trong dải Tailscale (`100.64.0.0/10`):
   New-NetFirewallRule -DisplayName "DWH Tailscale <PORT>" -Direction Inbound -Protocol TCP -LocalPort <PORT> -Action Allow -RemoteAddress 100.64.0.0/10
   ```
 
-### 1. Hạnh — Host `source-db` (`100.121.246.29:15435`)
+### 1. Hoàng Anh — Host `source-db` (`100.121.246.29:15435`)
 ```bash
 docker compose up -d
 # Tạo tài khoản chỉ-đọc el_reader cho Airflow/dlt (chạy 1 lần trên DB đã nạp sẵn):
@@ -63,7 +63,7 @@ docker compose --env-file ../../.env up -d
 ```
 Tự động tạo 5 schema (`raw_aw`, `raw_external`, `intermediate`, `marts`, `ops`) và 3 role (`loader`, `transformer`, `analyst`).
 
-### 3. Hương — Host `airflow` + `dbt` (`100.102.81.32:8080`)
+### 3. Giang — Host `airflow` + `dbt` (`100.102.81.32:8080`)
 ```bash
 cd airflow
 docker compose --env-file ../.env up -d --build
@@ -86,8 +86,8 @@ docker compose --env-file ../../.env up -d
 ## Kiểm tra thông mạng giữa các máy
 ```bash
 # macOS / Linux
-nc -zv 100.121.246.29 15435   # từ Lan/Hương -> Hạnh (source-db)
-nc -zv 100.89.19.62 15436     # từ Hương/Thúy -> Lan (warehouse-db)
+nc -zv 100.121.246.29 15435   # từ Lan/Giang -> Hoàng Anh (source-db)
+nc -zv 100.89.19.62 15436     # từ Giang/Thúy -> Lan (warehouse-db)
 
 # Windows PowerShell
 Test-NetConnection 100.121.246.29 -Port 15435
@@ -96,5 +96,5 @@ Test-NetConnection 100.89.19.62 -Port 15436
 
 ## Quy trình Git (CI/CD cho nhóm)
 - Không sửa code trực tiếp trong container Airflow.
-- Mọi thay đổi (`dlt`, `dbt`, `dags`, `api`) đều làm trên nhánh feature → mở **Pull Request** → Hạnh review & merge vào `main`.
+- Mọi thay đổi (`dlt`, `dbt`, `dags`, `api`) đều làm trên nhánh feature → mở **Pull Request** → Hoàng Anh review & merge vào `main`.
 - Dev máy local cài đúng version dbt như Airflow: `pip install -r dbt/requirements.txt`.

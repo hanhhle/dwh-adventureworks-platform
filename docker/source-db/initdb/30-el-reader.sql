@@ -1,7 +1,7 @@
 -- Read-only login for the Extract-Load pipeline (Airflow / dlt).
 -- Least privilege: el_reader can only SELECT from AdventureWorks OLTP schemas.
 --
--- Chạy trên DB đã tồn tại (Host 1 - Hạnh):
+-- Chạy trên DB đã tồn tại (Host 1 - Hoàng Anh):
 --   docker exec -i aw-source-db psql -U postgres -d adventureworks \
 --     -v reader_password="change_me_el_reader" -f /opt/initdb/30-el-reader.sql
 
