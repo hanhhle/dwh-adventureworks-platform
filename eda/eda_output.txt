@@ -9,16 +9,16 @@ ANALYZE
  humanresources | jobcandidate                          |          13
  humanresources | shift                                 |           3
  person         | businessentity                        |       20777
+ person         | personphone                           |       19972
+ person         | emailaddress                          |       19972
  person         | password                              |       19972
  person         | person                                |       19972
- person         | emailaddress                          |       19972
- person         | personphone                           |       19972
  person         | businessentityaddress                 |       19614
  person         | address                               |       19614
  person         | businessentitycontact                 |         909
  person         | countryregion                         |         238
- person         | vstateprovincecountryregion           |         181
  person         | stateprovince                         |         181
+ person         | vstateprovincecountryregion           |         181
  person         | contacttype                           |          20
  person         | addresstype                           |           6
  person         | phonenumbertype                       |           3
@@ -29,8 +29,8 @@ ANALYZE
  production     | billofmaterials                       |        2679
  production     | vproductanddescription                |        1764
  production     | productinventory                      |        1069
- production     | productmodelproductdescriptionculture |         762
  production     | productdescription                    |         762
+ production     | productmodelproductdescriptionculture |         762
  production     | productproductphoto                   |         504
  production     | product                               |         504
  production     | productcosthistory                    |         395
@@ -48,29 +48,59 @@ ANALYZE
  production     | illustration                          |           5
  production     | productreview                         |           4
  production     | productcategory                       |           4
-(46 rows)
+ purchasing     | purchaseorderdetail                   |        8845
+ purchasing     | purchaseorderheader                   |        4012
+ purchasing     | productvendor                         |         460
+ purchasing     | vendor                                |         104
+ purchasing     | shipmethod                            |           5
+ sales          | salesorderdetail                      |      121317
+ sales          | salesorderheader                      |       31465
+ sales          | salesorderheadersalesreason           |       27647
+ sales          | customer                              |       19820
+ sales          | personcreditcard                      |       19118
+ sales          | creditcard                            |       19118
+ sales          | currencyrate                          |       13532
+ sales          | store                                 |         701
+ sales          | specialofferproduct                   |         538
+ sales          | salespersonquotahistory               |         163
+ sales          | countryregioncurrency                 |         109
+ sales          | currency                              |         105
+ sales          | salestaxrate                          |          29
+ sales          | salesperson                           |          17
+ sales          | salesterritoryhistory                 |          17
+ sales          | specialoffer                          |          16
+ sales          | salesreason                           |          10
+ sales          | salesterritory                        |          10
+ sales          | shoppingcartitem                      |           3
+(70 rows)
 
 === 2. KHOANG THOI GIAN & DOANH THU THEO NAM ===
- order_year | total_orders | min_date | max_date | total_subtotal | total_due 
-------------+--------------+----------+----------+----------------+-----------
-(0 rows)
+ order_year | total_orders |  min_date  |  max_date  | total_subtotal |  total_due  
+------------+--------------+------------+------------+----------------+-------------
+       2022 |         1692 | 2022-05-30 | 2022-12-31 |    14561051.59 | 16316694.17
+       2023 |         3830 | 2023-01-01 | 2023-12-31 |    31604921.95 | 35514705.67
+       2024 |        14244 | 2024-01-01 | 2024-12-31 |    43671889.50 | 49020486.51
+       2025 |        11699 | 2025-01-01 | 2025-06-29 |    20008518.36 | 22364899.77
+(4 rows)
 
 === 3. TY LE NULL TREN CAC KHOA NGOAI (SALESORDERHEADER) ===
  total_rows | null_customer | null_salesperson | null_territory | null_currencyrate | null_shipdate 
 ------------+---------------+------------------+----------------+-------------------+---------------
-          0 |             0 |                0 |              0 |                 0 |             0
+      31465 |             0 |            27659 |              0 |             17489 |             0
 (1 row)
 
 === 4. KIEM TRA GRAIN (SALESORDERDETAIL) ===
  total_detail_rows | distinct_orders | distinct_pk 
 -------------------+-----------------+-------------
-                 0 |               0 |           0
+            121317 |           31465 |      121317
 (1 row)
 
 === 5. CO TRANG THAI CHO JUNK DIMENSION ===
  status | onlineorderflag | order_count 
 --------+-----------------+-------------
-(0 rows)
+      5 | f               |        3806
+      5 | t               |       27659
+(2 rows)
 
 === 6. TON KHO VS SAFETY STOCK & HIERARCHY SAN PHAM ===
  products_in_inventory | below_safety_stock | null_subcategory 
