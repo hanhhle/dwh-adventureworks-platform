@@ -1,0 +1,35 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Environment & Secrets
+.env
+*.env.local
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Raw data (84MB AdventureWorks CSVs — share via Google Drive, NOT Git)
+docker/source-db/adventureworks/data/
+*.csv
+*.parquet
+*.duckdb
+
+# Airflow runtime artifacts
+airflow/logs/
+airflow/config/
+airflow/plugins/__pycache__/
+
+# dbt runtime artifacts
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+dbt/.user.yml
+dbt/profiles.yml

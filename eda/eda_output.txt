@@ -1,0 +1,80 @@
+=== 1. SO DONG TUNG BANG CHINH ===
+ANALYZE
+   schemaname   |              table_name               | approx_rows 
+----------------+---------------------------------------+-------------
+ humanresources | employeepayhistory                    |         316
+ humanresources | employeedepartmenthistory             |         296
+ humanresources | employee                              |         290
+ humanresources | department                            |          16
+ humanresources | jobcandidate                          |          13
+ humanresources | shift                                 |           3
+ person         | businessentity                        |       20777
+ person         | password                              |       19972
+ person         | person                                |       19972
+ person         | emailaddress                          |       19972
+ person         | personphone                           |       19972
+ person         | businessentityaddress                 |       19614
+ person         | address                               |       19614
+ person         | businessentitycontact                 |         909
+ person         | countryregion                         |         238
+ person         | vstateprovincecountryregion           |         181
+ person         | stateprovince                         |         181
+ person         | contacttype                           |          20
+ person         | addresstype                           |           6
+ person         | phonenumbertype                       |           3
+ production     | transactionhistory                    |      113443
+ production     | transactionhistoryarchive             |       89253
+ production     | workorder                             |       72591
+ production     | workorderrouting                      |       67131
+ production     | billofmaterials                       |        2679
+ production     | vproductanddescription                |        1764
+ production     | productinventory                      |        1069
+ production     | productmodelproductdescriptionculture |         762
+ production     | productdescription                    |         762
+ production     | productproductphoto                   |         504
+ production     | product                               |         504
+ production     | productcosthistory                    |         395
+ production     | productlistpricehistory               |         395
+ production     | productmodel                          |         128
+ production     | productphoto                          |         101
+ production     | unitmeasure                           |          38
+ production     | productsubcategory                    |          37
+ production     | productdocument                       |          32
+ production     | scrapreason                           |          16
+ production     | location                              |          14
+ production     | document                              |          13
+ production     | culture                               |           8
+ production     | productmodelillustration              |           7
+ production     | illustration                          |           5
+ production     | productreview                         |           4
+ production     | productcategory                       |           4
+(46 rows)
+
+=== 2. KHOANG THOI GIAN & DOANH THU THEO NAM ===
+ order_year | total_orders | min_date | max_date | total_subtotal | total_due 
+------------+--------------+----------+----------+----------------+-----------
+(0 rows)
+
+=== 3. TY LE NULL TREN CAC KHOA NGOAI (SALESORDERHEADER) ===
+ total_rows | null_customer | null_salesperson | null_territory | null_currencyrate | null_shipdate 
+------------+---------------+------------------+----------------+-------------------+---------------
+          0 |             0 |                0 |              0 |                 0 |             0
+(1 row)
+
+=== 4. KIEM TRA GRAIN (SALESORDERDETAIL) ===
+ total_detail_rows | distinct_orders | distinct_pk 
+-------------------+-----------------+-------------
+                 0 |               0 |           0
+(1 row)
+
+=== 5. CO TRANG THAI CHO JUNK DIMENSION ===
+ status | onlineorderflag | order_count 
+--------+-----------------+-------------
+(0 rows)
+
+=== 6. TON KHO VS SAFETY STOCK & HIERARCHY SAN PHAM ===
+ products_in_inventory | below_safety_stock | null_subcategory 
+-----------------------+--------------------+------------------
+                   432 |                 69 |              209
+(1 row)
+

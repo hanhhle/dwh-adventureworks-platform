@@ -1,0 +1,6 @@
+# Installed into Airflow's Python environment (NOT the dbt venv).
+astronomer-cosmos==1.16.0
+apache-airflow-providers-postgres
+dlt[postgres]>=1.4.0
+requests>=2.31.0
+pytest==8.*

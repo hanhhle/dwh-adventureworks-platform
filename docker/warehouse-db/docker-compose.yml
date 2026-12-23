@@ -1,0 +1,37 @@
+# ============================================================
+# HOST 2 — LAN (Tailscale IP: 100.89.19.62)
+# Dịch vụ: Data Warehouse (Postgres 17)
+# Schemas: raw_aw, raw_external, intermediate, marts, ops
+# Roles:   loader, transformer, analyst
+#
+# Cách chạy:
+#   1. Bật Tailscale (Connected)
+#   2. Copy ../../.env.example -> ../../.env và điền mật khẩu
+#   3. docker compose --env-file ../../.env up -d
+# ============================================================
+services:
+  warehouse-db:
+    image: postgres:17
+    container_name: aw-warehouse-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${WAREHOUSE_DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${WAREHOUSE_DB_NAME:-warehouse}
+      LOADER_PASSWORD: ${LOADER_PASSWORD:-loader}
+      TRANSFORMER_PASSWORD: ${TRANSFORMER_PASSWORD:-transformer}
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD:-analyst}
+    ports:
+      # Chỉ bind lên IP Tailscale của máy Lan
+      - "${HOST_WAREHOUSE_IP:-100.89.19.62}:${WAREHOUSE_DB_PORT:-15436}:5432"
+    volumes:
+      - warehouse-db-data:/var/lib/postgresql/data
+      - ./initdb/10-roles-and-schemas.sql:/docker-entrypoint-initdb.d/10-roles-and-schemas.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d ${WAREHOUSE_DB_NAME:-warehouse}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  warehouse-db-data:

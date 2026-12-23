@@ -1,0 +1,49 @@
+# ============================================================
+# HOST 4 — THÚY (Tailscale IP: 100.116.156.31)
+# Dịch vụ: BI Tool (Metabase) + Postgres metadata nội bộ
+# Kết nối tới warehouse-db của Lan: 100.89.19.62:15436 (user: analyst)
+#
+# Cách chạy:
+#   1. Bật Tailscale (Connected)
+#   2. Copy ../../.env.example -> ../../.env và điền mật khẩu
+#   3. docker compose --env-file ../../.env up -d
+#   4. Mở http://100.116.156.31:3000 (hoặc http://localhost:3000 trên máy Thúy)
+# ============================================================
+services:
+  metabase-db:
+    image: postgres:17
+    container_name: aw-metabase-db
+    environment:
+      POSTGRES_USER: metabase
+      POSTGRES_PASSWORD: ${METABASE_DB_PASSWORD:-metabase}
+      POSTGRES_DB: metabase
+    volumes:
+      - metabase-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U metabase -d metabase"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  metabase:
+    image: metabase/metabase:latest
+    container_name: aw-metabase
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_DBNAME: metabase
+      MB_DB_PORT: "5432"
+      MB_DB_USER: metabase
+      MB_DB_PASS: ${METABASE_DB_PASSWORD:-metabase}
+      MB_DB_HOST: metabase-db
+      MB_SITE_NAME: "AdventureWorks BI"
+    ports:
+      # Chỉ bind lên IP Tailscale của máy Thúy
+      - "${HOST_METABASE_IP:-100.116.156.31}:${METABASE_PORT:-3000}:3000"
+    depends_on:
+      metabase-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  metabase-db-data:

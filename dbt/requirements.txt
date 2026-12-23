@@ -1,0 +1,3 @@
+# One dbt version for every developer laptop AND Airflow container (dev == prod).
+dbt-core==1.12.8
+dbt-postgres==1.11.0
