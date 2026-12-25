@@ -1,0 +1,49 @@
+sources:
+  - name: adventureworks
+    description: Raw incremental copies of the 16 selected AdventureWorks 3NF tables loaded by dlt into `raw_aw`.
+    database: warehouse
+    schema: raw_aw
+    loaded_at_field: extracted_at
+    freshness:
+      warn_after: {count: 24, period: hour}
+      error_after: {count: 72, period: hour}
+
+    tables:
+      - name: salesorderheader
+        description: Order-level sales events (Online B2C and Reseller B2B).
+        columns:
+          - name: salesorderid
+            data_tests: [unique, not_null]
+      - name: salesorderdetail
+        description: Line-item grain of every sales order (1 row per product per order).
+      - name: customer
+        description: Customer bridge linking Individual persons or Reseller stores to territories.
+        columns:
+          - name: customerid
+            data_tests: [unique, not_null]
+      - name: store
+        description: Reseller (B2B) retail stores.
+      - name: person
+        description: Individual customer and salesperson names (XML/PII excluded during extract).
+      - name: salesperson
+        description: Sales representatives assigned to Reseller orders.
+      - name: salespersonquotahistory
+        description: Quarterly sales quota targets per salesperson (drives BQ2 Actual vs Quota).
+      - name: salesterritory
+        description: Sales territories grouped into North America, Europe, and Pacific.
+      - name: specialoffer
+        description: Promotional offers and discount rules applied to order lines.
+      - name: product
+        description: Product catalog with standard cost, list price, and attributes.
+      - name: productsubcategory
+        description: Level-2 product hierarchy.
+      - name: productcategory
+        description: Level-1 product hierarchy (Bikes, Components, Clothing, Accessories).
+      - name: productcosthistory
+        description: Historical standard cost ranges for point-in-time COGS calculation.
+      - name: address
+        description: Shipping/billing street addresses and cities (spatial binary excluded).
+      - name: stateprovince
+        description: State/province lookup linked to countries and sales territories.
+      - name: countryregion
+        description: ISO country/region codes and full names.

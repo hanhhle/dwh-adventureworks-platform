@@ -1,0 +1,155 @@
+models:
+  - name: dim_dates
+    description: Calendar dimension (2022–2027) plus Unknown member (-1).
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+
+  - name: dim_product
+    description: Flattened product hierarchy (Category -> Subcategory -> Product) plus Unknown (-1).
+    columns:
+      - name: product_key
+        data_tests: [unique, not_null]
+      - name: product_id
+        data_tests: [unique, not_null]
+
+  - name: dim_customer
+    description: Individual (B2C) and Reseller Store (B2B) customers plus Unknown (-1).
+    columns:
+      - name: customer_key
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests: [unique, not_null]
+
+  - name: dim_salesperson
+    description: Sales representatives plus '-1' ('Online / No Salesperson') for B2C orders.
+    columns:
+      - name: salesperson_key
+        data_tests: [unique, not_null]
+      - name: salesperson_id
+        data_tests: [unique, not_null]
+
+  - name: dim_territory
+    description: Sales territories with full country names and regional groups plus Unknown (-1).
+    columns:
+      - name: territory_key
+        data_tests: [unique, not_null]
+      - name: territory_id
+        data_tests: [unique, not_null]
+
+  - name: dim_geography
+    description: Flattened shipping geography (City -> State/Province -> Country) for Metabase maps.
+    columns:
+      - name: geography_key
+        data_tests: [unique, not_null]
+      - name: address_id
+        data_tests: [unique, not_null]
+
+  - name: dim_promotion
+    description: Promotional offers and discount programs (drives BQ4) plus Unknown (-1).
+    columns:
+      - name: promotion_key
+        data_tests: [unique, not_null]
+      - name: special_offer_id
+        data_tests: [unique, not_null]
+
+  - name: dim_channel
+    description: Junk dimension combining sales_channel (Online/Reseller) and order_status.
+    columns:
+      - name: channel_key
+        data_tests: [unique, not_null]
+
+  - name: fact_sales_order_lines
+    description: Central transaction fact table. Grain = 1 product line item per sales order.
+    columns:
+      - name: sales_order_line_key
+        data_tests: [unique, not_null]
+      - name: order_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dates')
+                field: date_key
+      - name: product_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_key
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: salesperson_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_salesperson')
+                field: salesperson_key
+      - name: territory_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_territory')
+                field: territory_key
+      - name: ship_geography_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_geography')
+                field: geography_key
+      - name: promotion_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_promotion')
+                field: promotion_key
+      - name: channel_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_channel')
+                field: channel_key
+      - name: net_revenue
+        data_tests: [not_null]
+      - name: gross_profit
+        data_tests: [not_null]
+
+  - name: fact_sales_quota
+    description: Quarterly sales quota targets per salesperson (B2B Reseller channel, drives BQ2).
+    columns:
+      - name: sales_quota_key
+        data_tests: [unique, not_null]
+      - name: quota_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dates')
+                field: date_key
+      - name: salesperson_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_salesperson')
+                field: salesperson_key
+      - name: territory_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_territory')
+                field: territory_key
+      - name: sales_quota
+        data_tests: [not_null]

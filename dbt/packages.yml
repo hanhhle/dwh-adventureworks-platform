@@ -1,0 +1,7 @@
+packages:
+  - package: dbt-labs/dbt_utils          # surrogate keys, date spine, composite uniqueness tests
+    version: [">=1.3.0", "<2.0.0"]
+  - package: metaplane/dbt_expectations  # value range & distribution tests
+    version: [">=0.10.0", "<0.11.0"]
+  - package: dbt-labs/codegen            # YAML generation helper
+    version: [">=0.13.0", "<0.15.0"]

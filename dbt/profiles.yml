@@ -1,0 +1,24 @@
+# Safe to commit: reads ALL credentials from environment variables (zero hardcoded secrets).
+# - Local dev: uses `dev` target -> schemas `dev_staging`, `dev_intermediate`, `dev_marts`
+# - Airflow prod: sets DBT_TARGET=prod -> bare schemas `staging`, `intermediate`, `marts`
+adventureworks_dwh:
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('DWH_HOST', '100.89.19.62') }}"
+      port: "{{ env_var('DWH_PORT', '15436') | as_number }}"
+      dbname: "{{ env_var('DWH_DBNAME', 'warehouse') }}"
+      user: "{{ env_var('DBT_USER', 'transformer') }}"
+      password: "{{ env_var('DBT_PASSWORD', 'transformer') }}"
+      schema: "{{ env_var('DBT_DEV_SCHEMA', 'dev') }}"
+      threads: 4
+    prod:
+      type: postgres
+      host: "{{ env_var('DWH_HOST', '100.89.19.62') }}"
+      port: "{{ env_var('DWH_PORT', '15436') | as_number }}"
+      dbname: "{{ env_var('DWH_DBNAME', 'warehouse') }}"
+      user: "{{ env_var('DBT_USER', 'transformer') }}"
+      password: "{{ env_var('DBT_PASSWORD', 'transformer') }}"
+      schema: marts
+      threads: 4

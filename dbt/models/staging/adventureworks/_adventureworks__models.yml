@@ -1,0 +1,99 @@
+models:
+  - name: stg_aw__sales_order_headers
+    description: One row per sales order header (Online and Reseller channels).
+    columns:
+      - name: sales_order_id
+        data_tests: [unique, not_null]
+      - name: order_date
+        data_tests: [not_null]
+      - name: sales_channel
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Online", "Reseller"]
+
+  - name: stg_aw__sales_order_details
+    description: One row per product line item in a sales order.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ["sales_order_id", "sales_order_detail_id"]
+    columns:
+      - name: sales_order_id
+        data_tests: [not_null]
+      - name: product_id
+        data_tests: [not_null]
+      - name: order_qty
+        data_tests: [not_null]
+
+  - name: stg_aw__customers
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+
+  - name: stg_aw__stores
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+
+  - name: stg_aw__persons
+    columns:
+      - name: person_id
+        data_tests: [unique, not_null]
+
+  - name: stg_aw__salespersons
+    columns:
+      - name: salesperson_id
+        data_tests: [unique, not_null]
+
+  - name: stg_aw__salesperson_quota_history
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ["salesperson_id", "quota_date"]
+
+  - name: stg_aw__sales_territories
+    columns:
+      - name: territory_id
+        data_tests: [unique, not_null]
+
+  - name: stg_aw__special_offers
+    columns:
+      - name: special_offer_id
+        data_tests: [unique, not_null]
+
+  - name: stg_aw__products
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+
+  - name: stg_aw__product_subcategories
+    columns:
+      - name: product_subcategory_id
+        data_tests: [unique, not_null]
+
+  - name: stg_aw__product_categories
+    columns:
+      - name: product_category_id
+        data_tests: [unique, not_null]
+
+  - name: stg_aw__product_cost_history
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ["product_id", "cost_start_date"]
+
+  - name: stg_aw__addresses
+    columns:
+      - name: address_id
+        data_tests: [unique, not_null]
+
+  - name: stg_aw__state_provinces
+    columns:
+      - name: state_province_id
+        data_tests: [unique, not_null]
+
+  - name: stg_aw__country_regions
+    columns:
+      - name: country_region_code
+        data_tests: [unique, not_null]

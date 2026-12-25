@@ -1,0 +1,37 @@
+# AdventureWorks DWH dbt project (mirrors lab `pagila_student` conventions).
+#
+#   raw_aw (dlt/Airflow) -> staging (views) -> intermediate (views) -> marts (tables)
+#
+# Local dev (`--target dev`): writes to dev_staging, dev_intermediate, dev_marts.
+# Airflow prod (`--target prod`): writes directly to staging, intermediate, marts
+# (and grants SELECT on marts to `analyst` for Metabase BI).
+name: adventureworks_dwh
+version: "1.0.0"
+profile: adventureworks_dwh
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # dim_dates covers [start, end) — spans AdventureWorks 2022–2025 + future simulated days
+  dim_dates_start: "2022-01-01"
+  dim_dates_end: "2028-01-01"
+
+models:
+  adventureworks_dwh:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+      +grants:
+        select: ["analyst"]

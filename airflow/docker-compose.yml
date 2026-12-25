@@ -49,15 +49,19 @@ services:
 
       # --- Cross-machine DB Connections via Tailscale IPv4 ---
       AIRFLOW_CONN_AW_SOURCE: postgresql://el_reader:${EL_READER_PASSWORD:-el_reader}@${HOST_SOURCE_IP:-100.121.246.29}:${SOURCE_DB_PORT:-15435}/${SOURCE_DB_NAME:-adventureworks}
+      AIRFLOW_CONN_AW_APP: postgresql://postgres:${SOURCE_DB_PASSWORD:-postgres}@${HOST_SOURCE_IP:-100.121.246.29}:${SOURCE_DB_PORT:-15435}/${SOURCE_DB_NAME:-adventureworks}
       AIRFLOW_CONN_AW_WAREHOUSE_LOADER: postgresql://loader:${LOADER_PASSWORD:-loader}@${HOST_WAREHOUSE_IP:-100.89.19.62}:${WAREHOUSE_DB_PORT:-15436}/${WAREHOUSE_DB_NAME:-warehouse}
       AIRFLOW_CONN_AW_WAREHOUSE_DBT: postgresql://transformer:${TRANSFORMER_PASSWORD:-transformer}@${HOST_WAREHOUSE_IP:-100.89.19.62}:${WAREHOUSE_DB_PORT:-15436}/${WAREHOUSE_DB_NAME:-warehouse}
 
       # --- dbt runtime env ---
+      PYTHONPATH: /opt/airflow/dags
       DWH_HOST: ${HOST_WAREHOUSE_IP:-100.89.19.62}
       DWH_PORT: ${WAREHOUSE_DB_PORT:-15436}
       DWH_DBNAME: ${WAREHOUSE_DB_NAME:-warehouse}
       DBT_USER: transformer
       DBT_PASSWORD: ${TRANSFORMER_PASSWORD:-transformer}
+      DBT_TARGET: prod
+      DBT_PROFILES_DIR: /opt/airflow/dbt
       DBT_PROJECT_DIR: /opt/airflow/dbt
       DBT_EXECUTABLE: /opt/dbt-venv/bin/dbt
       DO_NOT_TRACK: "1"
