@@ -5,7 +5,10 @@ with lines as (
     select * from {{ ref('int_sales_order_lines') }}
 ),
 
-dim_product as (select product_key, product_id from {{ ref('dim_product') }}),
+dim_product as (
+    select product_key, product_id, effective_from, effective_to
+    from {{ ref('dim_product') }}
+),
 dim_customer as (select customer_key, customer_id from {{ ref('dim_customer') }}),
 dim_salesperson as (select salesperson_key, salesperson_id from {{ ref('dim_salesperson') }}),
 dim_territory as (select territory_key, territory_id from {{ ref('dim_territory') }}),
@@ -47,6 +50,8 @@ select
 from lines l
 left join dim_product dp
     on l.product_id = dp.product_id
+   and cast(l.order_date as timestamp) >= dp.effective_from
+   and (cast(l.order_date as timestamp) < dp.effective_to or dp.effective_to is null)
 left join dim_customer dc
     on l.customer_id = dc.customer_id
 left join dim_salesperson ds

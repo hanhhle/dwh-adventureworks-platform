@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 #
-# Airflow 3 + astronomer-cosmos + dlt, with dbt Core in its own virtualenv (/opt/dbt-venv)
+# Airflow 3 + dlt, with dbt Core isolated in its own virtualenv (/opt/dbt-venv)
 # to avoid dependency conflicts between Airflow and dbt.
 FROM apache/airflow:3.4.1-python3.12
 

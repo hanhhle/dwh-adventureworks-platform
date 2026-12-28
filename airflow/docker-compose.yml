@@ -18,7 +18,7 @@ services:
     container_name: aw-airflow-db
     environment:
       POSTGRES_USER: airflow
-      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:-airflow}
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:?Set AIRFLOW_DB_PASSWORD in .env}
       POSTGRES_DB: airflow
     volumes:
       - airflow-db-data:/var/lib/postgresql/data
@@ -38,20 +38,20 @@ services:
     environment:
       # --- Core Airflow ---
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:-airflow}@airflow-db:5432/airflow
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:?Set AIRFLOW_DB_PASSWORD in .env}@airflow-db:5432/airflow
       AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
       AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
-      AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:-change_me_random_jwt_secret}
+      AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?Set AIRFLOW_JWT_SECRET in .env}
       AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "30"
       AIRFLOW__DAG_PROCESSOR__MIN_FILE_PROCESS_INTERVAL: "15"
 
       # --- Cross-machine DB Connections via Tailscale IPv4 ---
-      AIRFLOW_CONN_AW_SOURCE: postgresql://el_reader:${EL_READER_PASSWORD:-el_reader}@${HOST_SOURCE_IP:-100.121.246.29}:${SOURCE_DB_PORT:-15435}/${SOURCE_DB_NAME:-adventureworks}
-      AIRFLOW_CONN_AW_APP: postgresql://postgres:${SOURCE_DB_PASSWORD:-postgres}@${HOST_SOURCE_IP:-100.121.246.29}:${SOURCE_DB_PORT:-15435}/${SOURCE_DB_NAME:-adventureworks}
-      AIRFLOW_CONN_AW_WAREHOUSE_LOADER: postgresql://loader:${LOADER_PASSWORD:-loader}@${HOST_WAREHOUSE_IP:-100.89.19.62}:${WAREHOUSE_DB_PORT:-15436}/${WAREHOUSE_DB_NAME:-warehouse}
-      AIRFLOW_CONN_AW_WAREHOUSE_DBT: postgresql://transformer:${TRANSFORMER_PASSWORD:-transformer}@${HOST_WAREHOUSE_IP:-100.89.19.62}:${WAREHOUSE_DB_PORT:-15436}/${WAREHOUSE_DB_NAME:-warehouse}
+      AIRFLOW_CONN_AW_SOURCE: postgresql://el_reader:${EL_READER_PASSWORD:?Set EL_READER_PASSWORD in .env}@${HOST_SOURCE_IP:-100.121.246.29}:${SOURCE_DB_PORT:-15435}/${SOURCE_DB_NAME:-adventureworks}
+      AIRFLOW_CONN_AW_APP: postgresql://postgres:${SOURCE_DB_PASSWORD:?Set SOURCE_DB_PASSWORD in .env}@${HOST_SOURCE_IP:-100.121.246.29}:${SOURCE_DB_PORT:-15435}/${SOURCE_DB_NAME:-adventureworks}
+      AIRFLOW_CONN_AW_WAREHOUSE_LOADER: postgresql://loader:${LOADER_PASSWORD:?Set LOADER_PASSWORD in .env}@${HOST_WAREHOUSE_IP:-100.89.19.62}:${WAREHOUSE_DB_PORT:-15436}/${WAREHOUSE_DB_NAME:-warehouse}
+      AIRFLOW_CONN_AW_WAREHOUSE_DBT: postgresql://transformer:${TRANSFORMER_PASSWORD:?Set TRANSFORMER_PASSWORD in .env}@${HOST_WAREHOUSE_IP:-100.89.19.62}:${WAREHOUSE_DB_PORT:-15436}/${WAREHOUSE_DB_NAME:-warehouse}
 
       # --- dbt runtime env ---
       PYTHONPATH: /opt/airflow/dags
@@ -59,7 +59,7 @@ services:
       DWH_PORT: ${WAREHOUSE_DB_PORT:-15436}
       DWH_DBNAME: ${WAREHOUSE_DB_NAME:-warehouse}
       DBT_USER: transformer
-      DBT_PASSWORD: ${TRANSFORMER_PASSWORD:-transformer}
+      DBT_PASSWORD: ${TRANSFORMER_PASSWORD:?Set TRANSFORMER_PASSWORD in .env}
       DBT_TARGET: prod
       DBT_PROFILES_DIR: /opt/airflow/dbt
       DBT_PROJECT_DIR: /opt/airflow/dbt

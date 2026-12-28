@@ -6,12 +6,21 @@ models:
         data_tests: [unique, not_null]
 
   - name: dim_product
-    description: Flattened product hierarchy (Category -> Subcategory -> Product) plus Unknown (-1).
+    description: SCD Type 2 product dimension (Category -> Subcategory -> Product + price/attribute history) plus Unknown (-1). Filter `is_current = true` for active catalog counts.
     columns:
       - name: product_key
         data_tests: [unique, not_null]
       - name: product_id
-        data_tests: [unique, not_null]
+        data_tests: [not_null]
+      - name: effective_from
+        data_tests: [not_null]
+      - name: is_current
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+                quote: false
 
   - name: dim_customer
     description: Individual (B2C) and Reseller Store (B2B) customers plus Unknown (-1).

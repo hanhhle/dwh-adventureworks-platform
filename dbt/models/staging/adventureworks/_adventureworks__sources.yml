@@ -4,18 +4,22 @@ sources:
     database: warehouse
     schema: raw_aw
     loaded_at_field: extracted_at
-    freshness:
-      warn_after: {count: 24, period: hour}
-      error_after: {count: 72, period: hour}
+    # Reference/lookup tables rarely change; freshness is enforced on active transactional tables below.
+    freshness: null
 
     tables:
       - name: salesorderheader
         description: Order-level sales events (Online B2C and Reseller B2B).
+        freshness:
+          warn_after: {count: 24, period: hour}
+          # In 24/7 production, add: error_after: {count: 72, period: hour}
         columns:
           - name: salesorderid
             data_tests: [unique, not_null]
       - name: salesorderdetail
         description: Line-item grain of every sales order (1 row per product per order).
+        freshness:
+          warn_after: {count: 24, period: hour}
       - name: customer
         description: Customer bridge linking Individual persons or Reseller stores to territories.
         columns:

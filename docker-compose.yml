@@ -12,9 +12,9 @@ services:
     container_name: aw-source-db
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${SOURCE_DB_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${SOURCE_DB_PASSWORD:?Set SOURCE_DB_PASSWORD in .env}
       POSTGRES_DB: ${SOURCE_DB_NAME:-adventureworks}
-      EL_READER_PASSWORD: ${EL_READER_PASSWORD:-el_reader}
+      EL_READER_PASSWORD: ${EL_READER_PASSWORD:?Set EL_READER_PASSWORD in .env}
     ports:
       # Chỉ bind lên IP Tailscale (3 bạn trong nhóm vào được, không lộ ra Wi-Fi ngoài)
       - "${HOST_SOURCE_IP:-100.121.246.29}:${SOURCE_DB_PORT:-15435}:5432"
@@ -40,9 +40,9 @@ services:
       DWH_PORT: ${WAREHOUSE_DB_PORT:-15436}
       DWH_DBNAME: ${WAREHOUSE_DB_NAME:-warehouse}
       LOADER_USER: loader
-      LOADER_PASSWORD: ${LOADER_PASSWORD:-aw_loader_2026}
+      LOADER_PASSWORD: ${LOADER_PASSWORD:?Set LOADER_PASSWORD in .env}
       ANALYST_USER: analyst
-      ANALYST_PASSWORD: ${ANALYST_PASSWORD:-aw_bi_2026}
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD:?Set ANALYST_PASSWORD in .env}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     ports:

@@ -6,9 +6,10 @@ Endpoints:
   GET  /health            -> Liveness probe
   POST /api/v1/records    -> Persists Airflow run event into `ops.pipeline_runs`
                              and broadcasts a formatted alert to Telegram.
-  POST /api/v1/daily-kpi  -> Queries `marts.fact_sales_order_lines` (as read-only `analyst`),
-                             records a KPI_REPORT entry in `ops.pipeline_runs`,
-                             and broadcasts an Executive KPI Digest to Telegram.
+  POST /api/v1/daily-kpi  -> Queries `marts.fact_sales_order_lines` (as read-only `analyst`)
+                             for BOTH Latest-Day KPI (+ DoD growth vs previous order date)
+                             and All-Time Cumulative KPI, records KPI_REPORT in
+                             `ops.pipeline_runs`, and broadcasts to Telegram.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from pydantic import BaseModel, Field
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("telegram_api")
 
-app = FastAPI(title="AdventureWorks DWH Ops & Telegram API", version="1.0.0")
+app = FastAPI(title="AdventureWorks DWH Ops & Telegram API", version="1.1.0")
 
 
 class PipelineRecordIn(BaseModel):
@@ -45,16 +46,23 @@ class DailyKpiRequest(BaseModel):
     run_id: str = "manual"
 
 
+def _require_env(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise RuntimeError(f"Required environment variable '{name}' is not set.")
+    return value
+
+
 def _dwh_conn(role: Literal["loader", "analyst"]):
     host = os.environ.get("DWH_HOST", "100.89.19.62")
     port = int(os.environ.get("DWH_PORT", "15436"))
     dbname = os.environ.get("DWH_DBNAME", "warehouse")
     if role == "loader":
         user = os.environ.get("LOADER_USER", "loader")
-        password = os.environ.get("LOADER_PASSWORD", "aw_loader_2026")
+        password = _require_env("LOADER_PASSWORD")
     else:
         user = os.environ.get("ANALYST_USER", "analyst")
-        password = os.environ.get("ANALYST_PASSWORD", "aw_bi_2026")
+        password = _require_env("ANALYST_PASSWORD")
     return psycopg2.connect(
         host=host, port=port, dbname=dbname, user=user, password=password, connect_timeout=10
     )
@@ -105,6 +113,14 @@ def _insert_audit_record(rec: PipelineRecordIn) -> int | None:
         return None
 
 
+def _fmt_dod(pct: float | None) -> str:
+    if pct is None:
+        return "N/A"
+    sign = "+" if pct >= 0 else ""
+    arrow = "📈" if pct >= 0 else "📉"
+    return f"{arrow} `{sign}{pct:.1f}%`"
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "aw-telegram-api"}
@@ -148,49 +164,120 @@ def create_record(rec: PipelineRecordIn) -> dict[str, Any]:
 
 @app.post("/api/v1/daily-kpi")
 def broadcast_daily_kpi(req: DailyKpiRequest) -> dict[str, Any]:
+    kpi_sql = """
+        WITH daily_agg AS (
+            SELECT
+                d.date_day                                  AS order_date,
+                COUNT(DISTINCT f.sales_order_id)            AS orders,
+                COUNT(*)                                    AS lines,
+                ROUND(SUM(f.net_revenue)::numeric, 2)       AS revenue,
+                ROUND(SUM(f.gross_profit)::numeric, 2)      AS gross_profit
+            FROM marts.fact_sales_order_lines f
+            JOIN marts.dim_dates d ON f.order_date_key = d.date_key
+            WHERE d.date_key <> -1
+            GROUP BY d.date_day
+        ),
+        ranked AS (
+            SELECT
+                *,
+                ROW_NUMBER() OVER (ORDER BY order_date DESC) AS rn
+            FROM daily_agg
+        ),
+        latest AS (SELECT * FROM ranked WHERE rn = 1),
+        prev   AS (SELECT * FROM ranked WHERE rn = 2),
+        all_time AS (
+            SELECT
+                COUNT(DISTINCT f.sales_order_id)            AS total_orders,
+                COUNT(*)                                    AS total_lines,
+                ROUND(SUM(f.net_revenue)::numeric, 2)       AS total_revenue,
+                ROUND(SUM(f.gross_profit)::numeric, 2)      AS total_gross_profit
+            FROM marts.fact_sales_order_lines f
+        )
+        SELECT
+            l.order_date                                    AS latest_order_date,
+            l.orders                                        AS latest_orders,
+            l.lines                                         AS latest_lines,
+            l.revenue                                       AS latest_revenue,
+            l.gross_profit                                  AS latest_gross_profit,
+            ROUND(
+                CASE WHEN l.revenue > 0
+                     THEN (l.gross_profit / l.revenue) * 100
+                     ELSE 0 END::numeric, 2
+            )                                               AS latest_margin_pct,
+            p.order_date                                    AS prev_order_date,
+            p.orders                                        AS prev_orders,
+            p.revenue                                       AS prev_revenue,
+            ROUND(
+                CASE WHEN p.revenue IS NOT NULL AND p.revenue > 0
+                     THEN ((l.revenue - p.revenue) / p.revenue) * 100
+                     ELSE NULL END::numeric, 2
+            )                                               AS revenue_dod_pct,
+            ROUND(
+                CASE WHEN p.orders IS NOT NULL AND p.orders > 0
+                     THEN ((l.orders - p.orders)::numeric / p.orders) * 100
+                     ELSE NULL END::numeric, 2
+            )                                               AS orders_dod_pct,
+            a.total_orders,
+            a.total_lines,
+            a.total_revenue,
+            a.total_gross_profit,
+            ROUND(
+                CASE WHEN a.total_revenue > 0
+                     THEN (a.total_gross_profit / a.total_revenue) * 100
+                     ELSE 0 END::numeric, 2
+            )                                               AS total_margin_pct
+        FROM latest l
+        LEFT JOIN prev p ON TRUE
+        CROSS JOIN all_time a;
+    """
     try:
         with _dwh_conn("analyst") as conn:
             with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    SELECT
-                        MAX(d.date_day)                              AS latest_order_date,
-                        COUNT(DISTINCT f.sales_order_id)             AS total_orders,
-                        COUNT(*)                                     AS total_lines,
-                        ROUND(SUM(f.net_revenue)::numeric, 2)        AS total_revenue,
-                        ROUND(SUM(f.gross_profit)::numeric, 2)       AS total_gross_profit,
-                        ROUND(
-                            CASE WHEN SUM(f.net_revenue) > 0
-                                 THEN (SUM(f.gross_profit) / SUM(f.net_revenue)) * 100
-                                 ELSE 0 END::numeric, 2
-                        )                                            AS gross_margin_pct
-                    FROM marts.fact_sales_order_lines f
-                    JOIN marts.dim_dates d ON f.order_date_key = d.date_key;
-                    """
-                )
+                cur.execute(kpi_sql)
                 row = cur.fetchone()
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Failed to query marts KPI: {exc}") from exc
 
-    if not row or row[1] == 0:
+    if not row or row[11] == 0:
         raise HTTPException(status_code=404, detail="No rows found in marts.fact_sales_order_lines")
 
     kpi = {
         "latest_order_date": str(row[0]),
-        "total_orders": int(row[1]),
-        "total_lines": int(row[2]),
-        "total_revenue": float(row[3]),
-        "total_gross_profit": float(row[4]),
-        "gross_margin_pct": float(row[5]),
+        "latest_day": {
+            "orders": int(row[1]),
+            "lines": int(row[2]),
+            "net_revenue": float(row[3]),
+            "gross_profit": float(row[4]),
+            "gross_margin_pct": float(row[5]),
+            "prev_order_date": str(row[6]) if row[6] else None,
+            "prev_orders": int(row[7]) if row[7] is not None else None,
+            "prev_revenue": float(row[8]) if row[8] is not None else None,
+            "revenue_dod_pct": float(row[9]) if row[9] is not None else None,
+            "orders_dod_pct": float(row[10]) if row[10] is not None else None,
+        },
+        "cumulative": {
+            "total_orders": int(row[11]),
+            "total_lines": int(row[12]),
+            "total_revenue": float(row[13]),
+            "total_gross_profit": float(row[14]),
+            "gross_margin_pct": float(row[15]),
+        },
     }
 
+    ld = kpi["latest_day"]
+    cum = kpi["cumulative"]
+    prev_label = f" (vs `{ld['prev_order_date']}`)" if ld["prev_order_date"] else ""
+
     msg = (
-        "📊 *AdventureWorks DWH — Executive KPI Digest*\n"
-        f"• Latest Order Date: `{kpi['latest_order_date']}`\n"
-        f"• Total Orders: `{kpi['total_orders']:,}` (`{kpi['total_lines']:,}` lines)\n"
-        f"• Total Net Revenue: `${kpi['total_revenue']:,.2f}`\n"
-        f"• Total Gross Profit: `${kpi['total_gross_profit']:,.2f}`\n"
-        f"• Gross Margin: `{kpi['gross_margin_pct']:.2f}%`"
+        "📊 *AdventureWorks DWH — Executive KPI Digest*\n\n"
+        f"📅 *Latest Day (`{kpi['latest_order_date']}`)*{prev_label}\n"
+        f"• Orders: `{ld['orders']:,}` ({ld['lines']:,} lines) | DoD: {_fmt_dod(ld['orders_dod_pct'])}\n"
+        f"• Net Revenue: `${ld['net_revenue']:,.2f}` | DoD: {_fmt_dod(ld['revenue_dod_pct'])}\n"
+        f"• Gross Profit: `${ld['gross_profit']:,.2f}` (`{ld['gross_margin_pct']:.2f}%` margin)\n\n"
+        "🏦 *All-Time Cumulative DWH*\n"
+        f"• Total Orders: `{cum['total_orders']:,}` (`{cum['total_lines']:,}` lines)\n"
+        f"• Total Net Revenue: `${cum['total_revenue']:,.2f}`\n"
+        f"• Total Gross Profit: `${cum['total_gross_profit']:,.2f}` (`{cum['gross_margin_pct']:.2f}%` margin)"
     )
 
     run_log_id = _insert_audit_record(
@@ -199,8 +286,11 @@ def broadcast_daily_kpi(req: DailyKpiRequest) -> dict[str, Any]:
             run_id=req.run_id,
             task_id="daily_kpi_report",
             status="KPI_REPORT",
-            rows_loaded=kpi["total_lines"],
-            message=f"Latest date {kpi['latest_order_date']} | Rev ${kpi['total_revenue']:,.2f}",
+            rows_loaded=ld["lines"],
+            message=(
+                f"Latest {kpi['latest_order_date']}: {ld['orders']} orders, "
+                f"${ld['net_revenue']:,.2f} | All-time: ${cum['total_revenue']:,.2f}"
+            ),
             details=kpi,
         )
     )

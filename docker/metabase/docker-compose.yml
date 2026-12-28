@@ -15,7 +15,7 @@ services:
     container_name: aw-metabase-db
     environment:
       POSTGRES_USER: metabase
-      POSTGRES_PASSWORD: ${METABASE_DB_PASSWORD:-metabase}
+      POSTGRES_PASSWORD: ${METABASE_DB_PASSWORD:?Set METABASE_DB_PASSWORD in .env}
       POSTGRES_DB: metabase
     volumes:
       - metabase-db-data:/var/lib/postgresql/data
@@ -34,7 +34,7 @@ services:
       MB_DB_DBNAME: metabase
       MB_DB_PORT: "5432"
       MB_DB_USER: metabase
-      MB_DB_PASS: ${METABASE_DB_PASSWORD:-metabase}
+      MB_DB_PASS: ${METABASE_DB_PASSWORD:?Set METABASE_DB_PASSWORD in .env}
       MB_DB_HOST: metabase-db
       MB_SITE_NAME: "AdventureWorks BI"
     ports:

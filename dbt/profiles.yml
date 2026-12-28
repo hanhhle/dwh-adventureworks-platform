@@ -1,6 +1,6 @@
 # Safe to commit: reads ALL credentials from environment variables (zero hardcoded secrets).
-# - Local dev: uses `dev` target -> schemas `dev_staging`, `dev_intermediate`, `dev_marts`
-# - Airflow prod: sets DBT_TARGET=prod -> bare schemas `staging`, `intermediate`, `marts`
+# - Local dev: uses `dev` target -> schemas `dev_staging`, `dev_intermediate`, `dev_snapshots`, `dev_marts`
+# - Airflow prod: sets DBT_TARGET=prod -> bare schemas `staging`, `intermediate`, `snapshots`, `marts`
 adventureworks_dwh:
   target: "{{ env_var('DBT_TARGET', 'dev') }}"
   outputs:
@@ -10,7 +10,7 @@ adventureworks_dwh:
       port: "{{ env_var('DWH_PORT', '15436') | as_number }}"
       dbname: "{{ env_var('DWH_DBNAME', 'warehouse') }}"
       user: "{{ env_var('DBT_USER', 'transformer') }}"
-      password: "{{ env_var('DBT_PASSWORD', 'transformer') }}"
+      password: "{{ env_var('DBT_PASSWORD') }}"
       schema: "{{ env_var('DBT_DEV_SCHEMA', 'dev') }}"
       threads: 4
     prod:
@@ -19,6 +19,6 @@ adventureworks_dwh:
       port: "{{ env_var('DWH_PORT', '15436') | as_number }}"
       dbname: "{{ env_var('DWH_DBNAME', 'warehouse') }}"
       user: "{{ env_var('DBT_USER', 'transformer') }}"
-      password: "{{ env_var('DBT_PASSWORD', 'transformer') }}"
+      password: "{{ env_var('DBT_PASSWORD') }}"
       schema: marts
       threads: 4

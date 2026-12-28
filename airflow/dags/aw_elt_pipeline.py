@@ -1,15 +1,16 @@
-"""Master E2E ELT DAG: AdventureWorks OLTP (3NF) -> raw_aw (dlt) -> Star Schema (dbt) -> Telegram API.
+"""Master E2E ELT DAG: AdventureWorks OLTP (3NF) -> dlt raw_aw -> dbt Build & SCD2 -> Telegram API.
 
 Owner: Giang (DE #2 - Orchestration & dbt) + Lan (Extract) + Hoàng Anh (Alerting)
 
-Pipeline flow:
+Pipeline flow (10 tasks with layer-by-layer Data Quality Gates):
     check_connections
         >> extract_load_aw_incremental (16 tables via dlt merge on modifieddate)
         >> dbt_deps
-        >> dbt_run_staging
-        >> dbt_run_intermediate
-        >> dbt_run_marts
-        >> dbt_test
+        >> dbt_source_freshness        (SLA check on transactional tables in raw_aw)
+        >> dbt_build_staging           (source tests + 16 staging views + staging tests)
+        >> dbt_build_intermediate      (3 intermediate views + tests)
+        >> dbt_snapshot                (SCD Type 2 snap_products -> snapshots schema)
+        >> dbt_build_marts             (2 facts + 8 dims + FK & reconciliation tests)
         >> dbt_docs_generate
         >> notify_success_and_kpi
 """
@@ -66,7 +67,7 @@ def _to_psycopg_dsn(conn_id: str) -> str:
 
 with DAG(
     dag_id="aw_elt_pipeline",
-    description="End-to-End ELT: AdventureWorks 3NF -> dlt raw_aw -> dbt Star Schema -> Telegram API.",
+    description="End-to-End ELT: AdventureWorks 3NF -> dlt raw_aw -> dbt Build & SCD2 -> Telegram API.",
     start_date=datetime(2026, 1, 1),
     schedule="0 7 * * *",  # Daily at 07:00
     catchup=False,
@@ -76,7 +77,7 @@ with DAG(
         "retry_delay": timedelta(minutes=2),
         "on_failure_callback": on_task_failure,
     },
-    tags=["adventureworks", "elt", "dlt", "dbt", "star-schema"],
+    tags=["adventureworks", "elt", "dlt", "dbt", "star-schema", "scd2"],
 ) as dag:
 
     @task
@@ -102,21 +103,55 @@ with DAG(
         _run_dbt(["deps"])
 
     @task
-    def dbt_run_staging() -> None:
-        _run_dbt(["run", "--select", "path:models/staging"])
+    def dbt_source_freshness() -> None:
+        """Check ingestion SLA freshness on active transactional tables in `raw_aw`."""
+        _run_dbt(["source", "freshness"])
 
     @task
-    def dbt_run_intermediate() -> None:
-        _run_dbt(["run", "--select", "path:models/intermediate"])
+    def dbt_build_staging() -> None:
+        """Run source PK tests + build & test all 16 staging views (stops early on error)."""
+        _run_dbt(
+            [
+                "build",
+                "--select",
+                "source:adventureworks",
+                "path:models/staging",
+                "--indirect-selection",
+                "cautious",
+            ]
+        )
 
     @task
-    def dbt_run_marts() -> None:
-        _run_dbt(["run", "--select", "path:models/marts"])
+    def dbt_build_intermediate() -> None:
+        """Build & test all 3 intermediate views before snapshotting or refreshing marts."""
+        _run_dbt(
+            [
+                "build",
+                "--select",
+                "path:models/intermediate",
+                "--indirect-selection",
+                "cautious",
+            ]
+        )
 
     @task
-    def dbt_test() -> None:
-        """Data Quality Gate: fails DAG and triggers Telegram Red Alert if any test fails."""
-        _run_dbt(["test"])
+    def dbt_snapshot() -> None:
+        """Capture SCD Type 2 history (`snap_products`) into the `snapshots` schema."""
+        _run_dbt(["snapshot"])
+
+    @task
+    def dbt_build_marts() -> None:
+        """Build all 10 Star Schema tables + run all FK & singular reconciliation tests."""
+        _run_dbt(
+            [
+                "build",
+                "--select",
+                "path:models/marts",
+                "test_type:singular",
+                "--indirect-selection",
+                "cautious",
+            ]
+        )
 
     @task
     def dbt_docs_generate() -> None:
@@ -151,7 +186,7 @@ with DAG(
             rows_loaded=total_rows,
             duration_sec=duration_sec,
             message=(
-                f"ELT completed cleanly across 16 tables "
+                f"ELT + SCD2 build completed cleanly across 16 tables "
                 f"(orders touched: {extract_counts.get('salesorderheader', 0)}, "
                 f"order lines touched: {extract_counts.get('salesorderdetail', 0)})."
             ),
@@ -162,11 +197,23 @@ with DAG(
     t_check = check_connections()
     t_el = extract_load_aw_incremental()
     t_deps = dbt_deps()
-    t_stg = dbt_run_staging()
-    t_int = dbt_run_intermediate()
-    t_marts = dbt_run_marts()
-    t_test = dbt_test()
+    t_fresh = dbt_source_freshness()
+    t_stg = dbt_build_staging()
+    t_int = dbt_build_intermediate()
+    t_snap = dbt_snapshot()
+    t_marts = dbt_build_marts()
     t_docs = dbt_docs_generate()
     t_notify = notify_success_and_kpi(t_el)
 
-    t_check >> t_el >> t_deps >> t_stg >> t_int >> t_marts >> t_test >> t_docs >> t_notify
+    (
+        t_check
+        >> t_el
+        >> t_deps
+        >> t_fresh
+        >> t_stg
+        >> t_int
+        >> t_snap
+        >> t_marts
+        >> t_docs
+        >> t_notify
+    )
