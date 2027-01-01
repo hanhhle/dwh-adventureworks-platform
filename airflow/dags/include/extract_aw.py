@@ -290,22 +290,55 @@ def _make_resource(
     source_dsn: str,
     row_counts: dict[str, int],
     batch_size: int = 5000,
+    full_refresh: bool = False,
 ):
-    """Build a dlt incremental merge resource for one AdventureWorks table."""
+    """Build a dlt resource for one AdventureWorks table.
+
+    - Default (`full_refresh=False`): incremental watermark on `modifieddate` + `merge` upsert.
+    - Reset mode (`full_refresh=True`): full table `replace` to cleanly purge hard-deleted
+      rows (e.g. after running `simulator.reset_simulated_data()`).
+    """
+    cols_sql = ", ".join(spec.select_exprs)
+
+    if full_refresh:
+        @dlt.resource(
+            name=spec.resource_name,
+            write_disposition="replace",
+            primary_key=spec.primary_key,
+        )
+        def _extract_full() -> Iterator[list[dict]]:
+            sql = (
+                f"SELECT {cols_sql}, NOW() AS extracted_at "
+                f"FROM {spec.schema}.{spec.table} "
+                f"ORDER BY modifieddate ASC"
+            )
+            total = 0
+            with psycopg2.connect(source_dsn) as conn:
+                with conn.cursor(name=f"cur_{spec.table}", cursor_factory=RealDictCursor) as cur:
+                    cur.itersize = batch_size
+                    cur.execute(sql)
+                    while True:
+                        batch = cur.fetchmany(batch_size)
+                        if not batch:
+                            break
+                        total += len(batch)
+                        yield [dict(row) for row in batch]
+            row_counts[spec.table] = total
+
+        return _extract_full
 
     @dlt.resource(
         name=spec.resource_name,
         write_disposition="merge",
         primary_key=spec.primary_key,
     )
-    def _extract(
+    def _extract_incremental(
         modifieddate: dlt.sources.incremental[datetime] = dlt.sources.incremental(
             "modifieddate",
             initial_value=datetime(1900, 1, 1),
         ),
     ) -> Iterator[list[dict]]:
         last_ts = modifieddate.last_value
-        cols_sql = ", ".join(spec.select_exprs)
         sql = (
             f"SELECT {cols_sql}, NOW() AS extracted_at "
             f"FROM {spec.schema}.{spec.table} "
@@ -325,16 +358,28 @@ def _make_resource(
                     yield [dict(row) for row in batch]
         row_counts[spec.table] = total
 
-    return _extract
+    return _extract_incremental
 
 
-def run_adventureworks_el(source_dsn: str, warehouse_dsn: str) -> dict[str, int]:
-    """Extract all 16 AdventureWorks tables incrementally into `raw_aw` via dlt.
+def run_adventureworks_el(
+    source_dsn: str,
+    warehouse_dsn: str,
+    full_refresh: bool = False,
+) -> dict[str, int]:
+    """Extract all 16 AdventureWorks tables into `raw_aw` via dlt.
+
+    Args:
+        source_dsn: PostgreSQL DSN for source OLTP (`el_reader`).
+        warehouse_dsn: PostgreSQL DSN for target DWH (`loader`).
+        full_refresh: If True, replaces all 16 raw tables cleanly (removes hard-deleted rows).
 
     Returns a mapping `{table_name: rows_extracted}` for audit logging and alerts.
     """
     row_counts: dict[str, int] = {}
-    resources = [_make_resource(spec, source_dsn, row_counts) for spec in TABLE_SPECS]
+    resources = [
+        _make_resource(spec, source_dsn, row_counts, full_refresh=full_refresh)
+        for spec in TABLE_SPECS
+    ]
 
     pipeline = dlt.pipeline(
         pipeline_name="aw_postgres_to_raw",

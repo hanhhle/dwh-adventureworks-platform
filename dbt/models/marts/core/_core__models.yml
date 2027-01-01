@@ -1,9 +1,20 @@
 models:
   - name: dim_dates
-    description: Calendar dimension (2022–2027) plus Unknown member (-1).
+    description: Calendar & AdventureWorks Fiscal dimension (2022–2027, FY starts July 1) plus Unknown member (-1).
+    data_tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          arguments:
+            min_value: 365
     columns:
       - name: date_key
         data_tests: [unique, not_null]
+      - name: fiscal_quarter
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 1
+                max_value: 4
+                row_condition: "date_key <> -1"
 
   - name: dim_product
     description: SCD Type 2 product dimension (Category -> Subcategory -> Product + price/attribute history) plus Unknown (-1). Filter `is_current = true` for active catalog counts.
@@ -63,13 +74,31 @@ models:
         data_tests: [unique, not_null]
 
   - name: dim_channel
-    description: Junk dimension combining sales_channel (Online/Reseller) and order_status.
+    description: Complete Kimball Junk dimension combining all sales channels (Online/Reseller) x 6 order statuses plus Unknown ('-1').
+    data_tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          arguments:
+            min_value: 13
+            max_value: 13
     columns:
       - name: channel_key
         data_tests: [unique, not_null]
+      - name: sales_channel
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["Online", "Reseller", "Unknown"]
 
   - name: fact_sales_order_lines
-    description: Central transaction fact table. Grain = 1 product line item per sales order.
+    description: >
+      Central incremental transaction fact table (PostgreSQL 17 native MERGE).
+      Grain = 1 product line item per sales order. Includes proportionally allocated tax & freight
+      and Order-to-Cash fulfillment metrics (shipping_lead_days, is_on_time_delivery).
+    data_tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          arguments:
+            min_value: 1
     columns:
       - name: sales_order_line_key
         data_tests: [unique, not_null]
@@ -129,9 +158,42 @@ models:
               arguments:
                 to: ref('dim_channel')
                 field: channel_key
+      - name: order_qty
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 1
+      - name: unit_price
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+      - name: unit_price_discount_pct
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 1
       - name: net_revenue
-        data_tests: [not_null]
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+      - name: allocated_total_due
+        description: Line-level total due (net_revenue + allocated_tax_amount + allocated_freight_amount).
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
       - name: gross_profit
+        data_tests: [not_null]
+      - name: line_modified_at
+        description: Incremental watermark timestamp = GREATEST(detail.modified_at, header.modified_at).
         data_tests: [not_null]
 
   - name: fact_sales_quota
@@ -161,4 +223,8 @@ models:
                 to: ref('dim_territory')
                 field: territory_key
       - name: sales_quota
-        data_tests: [not_null]
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0

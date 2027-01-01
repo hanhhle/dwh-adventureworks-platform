@@ -1,3 +1,14 @@
+{{
+    config(
+        indexes=[
+            {'columns': ['product_key'], 'unique': True},
+            {'columns': ['product_id', 'effective_from']},
+            {'columns': ['is_current']},
+            {'columns': ['category_name', 'subcategory_name']},
+        ]
+    )
+}}
+
 -- SCD Type 2 Product Dimension (Category -> Subcategory -> Product + version history).
 -- Built from `snap_products`. Each historical version gets its own surrogate `product_key`.
 -- The first version per product is anchored to '1900-01-01' so historical orders (2022-2025)

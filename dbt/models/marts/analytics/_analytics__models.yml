@@ -1,0 +1,172 @@
+models:
+  - name: mart_quota_attainment
+    description: >
+      Pre-aggregated quarterly B2B Reseller Actual vs Quota performance per salesperson & territory.
+      Drives BQ2 and Salesperson Quadrant Analysis in Metabase without cross-fact fan-out risk.
+    data_tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          arguments:
+            min_value: 1
+    columns:
+      - name: quota_attainment_key
+        description: Deterministic surrogate key (salesperson_key + quota_year + quota_quarter).
+        data_tests: [unique, not_null]
+      - name: salesperson_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_salesperson')
+                field: salesperson_key
+      - name: territory_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_territory')
+                field: territory_key
+      - name: sales_quota
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+      - name: actual_net_revenue
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+      - name: attainment_pct
+        description: Percentage of quarterly quota achieved (actual_net_revenue / sales_quota * 100).
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+      - name: attainment_tier
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["Exceeded (>=100%)", "On Track (85-99%)", "Below Target (<85%)"]
+
+  - name: mart_customer_rfm
+    description: >
+      Customer RFM (Recency, Frequency, Monetary) & CLV segmentation mart segmented separately
+      within B2C (Individual) and B2B (Reseller) cohorts.
+    data_tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          arguments:
+            min_value: 1
+    columns:
+      - name: customer_key
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: recency_days
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+      - name: frequency_orders
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 1
+      - name: monetary_net_revenue
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+      - name: r_score
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 1
+                max_value: 5
+      - name: f_score
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 1
+                max_value: 5
+      - name: m_score
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 1
+                max_value: 5
+      - name: customer_segment
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - "Champions"
+                  - "Loyal Customers"
+                  - "Potential Loyalists"
+                  - "New / Recent Buyers"
+                  - "At Risk (High Value)"
+                  - "Hibernating / Lost"
+                  - "Regular"
+
+  - name: mart_monthly_kpi_growth
+    description: >
+      Monthly executive KPI summary by sales channel and territory group, including MoM/YoY
+      revenue growth, discount rate, gross margin %, and Order-to-Cash on-time delivery rate.
+    data_tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          arguments:
+            min_value: 1
+    columns:
+      - name: monthly_kpi_key
+        data_tests: [unique, not_null]
+      - name: sales_channel
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["Online", "Reseller", "Unknown"]
+      - name: total_orders
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 1
+      - name: net_revenue
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+      - name: allocated_total_due
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+      - name: discount_rate_pct
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: on_time_delivery_rate_pct
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 100
+                row_condition: "on_time_delivery_rate_pct is not null"

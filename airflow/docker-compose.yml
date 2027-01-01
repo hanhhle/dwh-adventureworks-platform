@@ -70,6 +70,7 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       ALERT_API_URL: http://${HOST_SOURCE_IP:-100.121.246.29}:${API_PORT:-8000}
+      ALERT_API_KEY: ${ALERT_API_KEY:-}
     ports:
       # Chỉ bind lên IP Tailscale của máy Giang
       - "${HOST_AIRFLOW_IP:-100.102.81.32}:${AIRFLOW_PORT:-8080}:8080"

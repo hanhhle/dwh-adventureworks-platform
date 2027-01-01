@@ -45,6 +45,7 @@ services:
       ANALYST_PASSWORD: ${ANALYST_PASSWORD:?Set ANALYST_PASSWORD in .env}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      ALERT_API_KEY: ${ALERT_API_KEY:-}
     ports:
       - "${HOST_SOURCE_IP:-100.121.246.29}:${API_PORT:-8000}:8000"
     restart: unless-stopped

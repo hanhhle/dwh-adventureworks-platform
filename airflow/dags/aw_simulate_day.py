@@ -55,7 +55,7 @@ with DAG(
             message=(
                 f"Simulated {summary['business_day']}: "
                 f"+{summary['new_orders']} orders ({summary['new_order_lines']} lines), "
-                f"+${summary['total_revenue']:,.2f}"
+                f"+${summary['total_revenue']:,.2f} (Total Due incl. Tax & Freight)"
             ),
             details=summary,
         )

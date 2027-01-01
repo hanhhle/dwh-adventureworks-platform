@@ -1,8 +1,38 @@
+{{
+    config(
+        materialized='incremental',
+        incremental_strategy='merge',
+        unique_key='sales_order_line_key',
+        on_schema_change='sync_all_columns',
+        indexes=[
+            {'columns': ['sales_order_line_key'], 'unique': True},
+            {'columns': ['order_date_key']},
+            {'columns': ['product_key']},
+            {'columns': ['customer_key']},
+            {'columns': ['salesperson_key']},
+            {'columns': ['territory_key']},
+            {'columns': ['ship_geography_key']},
+            {'columns': ['promotion_key']},
+            {'columns': ['channel_key']},
+            {'columns': ['sales_order_id']},
+            {'columns': ['line_modified_at']},
+        ]
+    )
+}}
+
 -- Central Fact Table (Grain: 1 row = 1 product line item in 1 sales order).
--- Additive measures: order_qty, gross_amount, discount_amount, net_revenue, line_cost, gross_profit.
--- Non-additive measures: unit_price, unit_price_discount_pct, unit_standard_cost.
+-- End-to-End Incremental Merge on PostgreSQL 17 (avoids daily full table drop/recreate).
+-- Additive measures: order_qty, gross_amount, discount_amount, net_revenue, line_cost,
+--                    gross_profit, allocated_tax_amount, allocated_freight_amount, allocated_total_due.
+-- Non-additive measures: unit_price, unit_price_discount_pct, unit_standard_cost, shipping_lead_days.
 with lines as (
     select * from {{ ref('int_sales_order_lines') }}
+    {% if is_incremental() %}
+    where line_modified_at >= (
+        select coalesce(max(line_modified_at), timestamp '1900-01-01 00:00:00')
+        from {{ this }}
+    )
+    {% endif %}
 ),
 
 dim_product as (
@@ -34,9 +64,9 @@ select
     coalesce(dt.territory_key, '-1')                    as territory_key,
     coalesce(dg.geography_key, '-1')                    as ship_geography_key,
     coalesce(dpr.promotion_key, '-1')                   as promotion_key,
-    dch.channel_key                                     as channel_key,
+    coalesce(dch.channel_key, '-1')                     as channel_key,
 
-    -- Measures
+    -- Measures (Financial & Volume)
     l.order_qty,
     l.unit_price,
     l.unit_price_discount_pct,
@@ -46,7 +76,17 @@ select
     l.net_revenue,
     l.line_cost,
     l.gross_profit,
-    l.is_discounted
+    l.allocated_tax_amount,
+    l.allocated_freight_amount,
+    l.allocated_total_due,
+    l.is_discounted,
+
+    -- Order-to-Cash Fulfillment Metrics
+    l.shipping_lead_days,
+    l.is_on_time_delivery,
+
+    -- Incremental watermark timestamp
+    l.line_modified_at
 from lines l
 left join dim_product dp
     on l.product_id = dp.product_id
@@ -62,6 +102,6 @@ left join dim_geography dg
     on l.ship_to_address_id = dg.address_id
 left join dim_promotion dpr
     on l.special_offer_id = dpr.special_offer_id
-inner join dim_channel dch
+left join dim_channel dch
     on l.is_online_order = dch.is_online_order
    and l.order_status_code = dch.order_status_code

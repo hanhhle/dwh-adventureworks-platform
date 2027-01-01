@@ -1,0 +1,60 @@
+name: CI — DWH & ELT Quality Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  python-and-api-tests:
+    name: Python, Extractor & FastAPI Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r api/requirements.txt
+          pip install "dlt[postgres]>=1.4.0" pytest==8.* httpx PyYAML
+
+      - name: Run pytest integrity suite
+        run: pytest -v
+
+  dbt-parse-check:
+    name: dbt Project Parse & SQL Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned dbt Core & adapter
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r dbt/requirements.txt
+
+      - name: Install dbt packages & parse project
+        working-directory: dbt
+        env:
+          DWH_HOST: localhost
+          DWH_PORT: "5432"
+          DWH_DBNAME: warehouse
+          DBT_USER: transformer
+          DBT_PASSWORD: ci_dummy_password
+          DBT_TARGET: dev
+          DO_NOT_TRACK: "1"
+        run: |
+          dbt deps --profiles-dir .
+          dbt parse --profiles-dir . --target dev

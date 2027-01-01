@@ -1,3 +1,12 @@
+{{
+    config(
+        indexes=[
+            {'columns': ['promotion_key'], 'unique': True},
+            {'columns': ['special_offer_id'], 'unique': True},
+        ]
+    )
+}}
+
 with offers as (
     select * from {{ ref('stg_aw__special_offers') }}
 ),

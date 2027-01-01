@@ -1,3 +1,12 @@
+{{
+    config(
+        indexes=[
+            {'columns': ['salesperson_key'], 'unique': True},
+            {'columns': ['salesperson_id'], 'unique': True},
+        ]
+    )
+}}
+
 with salespersons as (
     select * from {{ ref('stg_aw__salespersons') }}
 ),

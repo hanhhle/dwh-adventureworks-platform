@@ -1,3 +1,13 @@
+{{
+    config(
+        indexes=[
+            {'columns': ['customer_key'], 'unique': True},
+            {'columns': ['customer_id'], 'unique': True},
+            {'columns': ['customer_type']},
+        ]
+    )
+}}
+
 with customers as (
     select * from {{ ref('stg_aw__customers') }}
 ),

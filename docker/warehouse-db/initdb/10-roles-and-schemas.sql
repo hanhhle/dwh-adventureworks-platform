@@ -30,7 +30,7 @@ CREATE SCHEMA marts        AUTHORIZATION transformer;
 COMMENT ON SCHEMA staging      IS 'Cleaned 1:1 staging views built by dbt from raw_aw.';
 COMMENT ON SCHEMA intermediate IS 'Enriched & joined intermediate views built by dbt (point-in-time cost, product/geography hierarchies).';
 COMMENT ON SCHEMA snapshots    IS 'SCD Type 2 historical snapshots managed by dbt (e.g., snap_products).';
-COMMENT ON SCHEMA marts        IS 'Kimball Star Schema tables (2 facts + 8 dims, including SCD Type 2 dim_product) exposed read-only to Metabase BI.';
+COMMENT ON SCHEMA marts        IS 'Kimball Star Schema & Analytics Marts (2 facts + 8 dims including SCD2 dim_product + 3 analytics marts) exposed read-only to Metabase BI.';
 
 -- Operational audit table for FastAPI + Telegram alerting
 CREATE TABLE ops.pipeline_runs (

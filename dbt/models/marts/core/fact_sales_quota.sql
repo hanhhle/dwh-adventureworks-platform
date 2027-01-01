@@ -1,3 +1,15 @@
+{{
+    config(
+        indexes=[
+            {'columns': ['sales_quota_key'], 'unique': True},
+            {'columns': ['quota_date_key']},
+            {'columns': ['salesperson_key']},
+            {'columns': ['territory_key']},
+            {'columns': ['quota_year', 'quota_quarter']},
+        ]
+    )
+}}
+
 -- Secondary Fact Table (Grain: 1 row = 1 salesperson x 1 quota period / quarter).
 -- Separated from fact_sales_order_lines to prevent fan-out / double-counting when comparing Actual vs Quota (BQ2).
 with quotas as (

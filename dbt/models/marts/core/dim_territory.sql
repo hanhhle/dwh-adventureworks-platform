@@ -1,3 +1,13 @@
+{{
+    config(
+        indexes=[
+            {'columns': ['territory_key'], 'unique': True},
+            {'columns': ['territory_id'], 'unique': True},
+            {'columns': ['territory_group']},
+        ]
+    )
+}}
+
 with territories as (
     select * from {{ ref('stg_aw__sales_territories') }}
 ),

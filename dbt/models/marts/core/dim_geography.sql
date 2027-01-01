@@ -1,3 +1,13 @@
+{{
+    config(
+        indexes=[
+            {'columns': ['geography_key'], 'unique': True},
+            {'columns': ['address_id'], 'unique': True},
+            {'columns': ['country_region_code', 'state_province_code']},
+        ]
+    )
+}}
+
 with geo as (
     select * from {{ ref('int_geography_enriched') }}
 ),
