@@ -292,6 +292,8 @@ def _load_api_module():
     spec = importlib.util.spec_from_file_location("aw_api_main", REPO_ROOT / "api" / "main.py")
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
+    # Register in sys.modules before exec_module so Pydantic can resolve `from __future__ import annotations`
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
