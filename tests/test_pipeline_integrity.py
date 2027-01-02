@@ -76,6 +76,35 @@ def test_extract_aw_resource_modes_incremental_vs_full_refresh():
 
     assert inc_res.write_disposition == "merge"
     assert full_res.write_disposition == "replace"
+    # Both modes keep the incremental modifieddate cursor so fresh watermarks are recorded after drop_sources
+    assert inc_res.incremental is not None
+    assert full_res.incremental is not None
+
+
+def test_run_adventureworks_el_passes_drop_sources_on_full_refresh():
+    from include import extract_aw
+
+    mock_pipeline = MagicMock()
+    mock_load_info = MagicMock()
+    mock_pipeline.run.return_value = mock_load_info
+
+    with patch.object(extract_aw.dlt, "pipeline", return_value=mock_pipeline), patch.object(
+        extract_aw.dlt.destinations, "postgres", return_value=MagicMock()
+    ):
+        extract_aw.run_adventureworks_el(
+            "postgresql://u:p@localhost:5432/src",
+            "postgresql://u:p@localhost:5432/wh",
+            full_refresh=False,
+        )
+        assert mock_pipeline.run.call_args.kwargs == {}
+
+        extract_aw.run_adventureworks_el(
+            "postgresql://u:p@localhost:5432/src",
+            "postgresql://u:p@localhost:5432/wh",
+            full_refresh=True,
+        )
+        assert mock_pipeline.run.call_args.kwargs == {"refresh": "drop_sources"}
+        assert mock_load_info.raise_on_failed_jobs.call_count == 2
 
 
 # ---------------------------------------------------------------------------

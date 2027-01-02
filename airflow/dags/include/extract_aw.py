@@ -295,44 +295,20 @@ def _make_resource(
     """Build a dlt resource for one AdventureWorks table.
 
     - Default (`full_refresh=False`): incremental watermark on `modifieddate` + `merge` upsert.
-    - Reset mode (`full_refresh=True`): full table `replace` to cleanly purge hard-deleted
-      rows (e.g. after running `simulator.reset_simulated_data()`).
+    - Reset mode (`full_refresh=True`): full table `replace` combined with
+      `refresh="drop_sources"` in `pipeline.run()` so BOTH zombie rows AND stale
+      `_dlt_pipeline_state` watermarks are cleanly reset, while recomputing the fresh
+      `modifieddate` watermark from the reloaded source rows.
     """
     cols_sql = ", ".join(spec.select_exprs)
-
-    if full_refresh:
-        @dlt.resource(
-            name=spec.resource_name,
-            write_disposition="replace",
-            primary_key=spec.primary_key,
-        )
-        def _extract_full() -> Iterator[list[dict]]:
-            sql = (
-                f"SELECT {cols_sql}, NOW() AS extracted_at "
-                f"FROM {spec.schema}.{spec.table} "
-                f"ORDER BY modifieddate ASC"
-            )
-            total = 0
-            with psycopg2.connect(source_dsn) as conn:
-                with conn.cursor(name=f"cur_{spec.table}", cursor_factory=RealDictCursor) as cur:
-                    cur.itersize = batch_size
-                    cur.execute(sql)
-                    while True:
-                        batch = cur.fetchmany(batch_size)
-                        if not batch:
-                            break
-                        total += len(batch)
-                        yield [dict(row) for row in batch]
-            row_counts[spec.table] = total
-
-        return _extract_full
+    disposition = "replace" if full_refresh else "merge"
 
     @dlt.resource(
         name=spec.resource_name,
-        write_disposition="merge",
+        write_disposition=disposition,
         primary_key=spec.primary_key,
     )
-    def _extract_incremental(
+    def _extract(
         modifieddate: dlt.sources.incremental[datetime] = dlt.sources.incremental(
             "modifieddate",
             initial_value=datetime(1900, 1, 1),
@@ -358,7 +334,7 @@ def _make_resource(
                     yield [dict(row) for row in batch]
         row_counts[spec.table] = total
 
-    return _extract_incremental
+    return _extract
 
 
 def run_adventureworks_el(
@@ -371,7 +347,8 @@ def run_adventureworks_el(
     Args:
         source_dsn: PostgreSQL DSN for source OLTP (`el_reader`).
         warehouse_dsn: PostgreSQL DSN for target DWH (`loader`).
-        full_refresh: If True, replaces all 16 raw tables cleanly (removes hard-deleted rows).
+        full_refresh: If True, runs with `refresh="drop_sources"` + `replace` to purge
+            hard-deleted zombie rows and reset dlt incremental watermarks cleanly.
 
     Returns a mapping `{table_name: rows_extracted}` for audit logging and alerts.
     """
@@ -387,6 +364,7 @@ def run_adventureworks_el(
         dataset_name="raw_aw",
     )
 
-    load_info = pipeline.run(resources)
+    run_kwargs = {"refresh": "drop_sources"} if full_refresh else {}
+    load_info = pipeline.run(resources, **run_kwargs)
     load_info.raise_on_failed_jobs()
     return row_counts
